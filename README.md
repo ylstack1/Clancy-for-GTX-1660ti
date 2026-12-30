@@ -42,7 +42,7 @@ O **Clancy for GTX** desbloqueia as GTX Turing direto no launcher, oferece 4 pre
 | Placa de vídeo | Status / Perfil | Preset recomendado |
 |---|---|---|
 | **GTX 1650 / 1650 SUPER (4 GB)** | Suportada (`Small4Gb`) | **Fluido:** `1280x720` FSR Qualidade · **Nítido:** `1664x936` FSR Qualidade · **Full HD:** `1920x1080` FSR Desempenho — todos com `FG 2x`, `VRS Adaptativo Tier 2`, `Async Compute ON` |
-| **GTX 1660 / 1660 SUPER / 1660 Ti (6 GB)** | Suportada (`Medium6Gb`) | `1920x1080`, `FSR 3.1 Equilibrado`, `FSR/XeSS FG 2x`, `Async Compute ON`, `2 níveis abaixo`, `Series S`, `30 FPS`, `HDR/RT off` (`VRS Adaptativo` opcional) |
+| **GTX 1660 / 1660 SUPER / 1660 Ti (6 GB)** | Suportada (`Medium6Gb`) | `1920x1080`, `FSR 3.1 Qualidade`, `FSR/XeSS FG 2x`, `Async Compute ON`, `1 nível abaixo`, `Series S`, `30 FPS`, `HDR/RT off` · tesselação de árvores/água ligada (`VRS Adaptativo` opcional) |
 | **RTX 20/30/40/50, RX 6000+, Intel Arc** | Suportada (`Standard`) | Comportamento original preservado |
 | **GTX 10xx (Pascal) e anteriores** | Não suportada | Limite de hardware (sem Mesh Shaders / Enhanced Barriers) |
 

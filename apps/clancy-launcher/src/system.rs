@@ -1018,15 +1018,17 @@ pub fn is_gtx_6gb(hw: &Hardware) -> bool {
 
 /// Recommended launcher & game settings preset for GTX 16xx (`vram_gb < 4.5` = 4 GB 720p, else 6 GB 1080p).
 /// Enables Turing Hardware Async Compute (5 recording threads + `async_compute_enabled = on`) and lean
-/// RAGE 9 GPU settings that save 3-5 ms/frame without degrading texture or text sharpness.
+/// RAGE 9 GPU settings. The 6 GB preset keeps Series S (the 6 GB memory-safe console) but uses FSR
+/// Quality and textures 1 level down so the road and cars stay sharp, and keeps tree and water
+/// tessellation on so the world does not look low-poly.
 pub fn gtx_preset(vram_gb: f32) -> (Choices, Choices) {
     let is_4gb = vram_gb < 4.5;
     let ours = vec![
         ("resolution", if is_4gb { "1280x720" } else { "1920x1080" }.to_owned()),
-        ("upscaler", if is_4gb { "fsr quality" } else { "fsr balanced" }.to_owned()),
+        ("upscaler", "fsr quality".to_owned()),
         ("frame_rate", "30".to_owned()),
         ("frame_generation", "fsr 2x".to_owned()),
-        ("texture_detail", "2 levels down".to_owned()),
+        ("texture_detail", if is_4gb { "2 levels down" } else { "1 level down" }.to_owned()),
         ("console", "series-s".to_owned()),
         ("stream_budget", "default".to_owned()),
         ("sharpening", "0.5".to_owned()),
@@ -1042,10 +1044,10 @@ pub fn gtx_preset(vram_gb: f32) -> (Choices, Choices) {
         ("async_compute_enabled", "on".to_owned()),
         ("volumetrics_raymarch_quality", "low".to_owned()),
         ("shadow_particle_shadows", "off".to_owned()),
-        ("tree_tessellation_enabled", "off".to_owned()),
+        ("tree_tessellation_enabled", "on".to_owned()),
         ("ssro_sample_count", "1".to_owned()),
         ("map_msaa", "off".to_owned()),
-        ("water_tessellation_quality", "low".to_owned()),
+        ("water_tessellation_quality", "high".to_owned()),
     ];
     (ours, game)
 }
@@ -1397,10 +1399,8 @@ pub fn recommendation(hw: &Hardware) -> Vec<(&'static str, String)> {
     }
     // Clancy for GTX: 4 GB at 720p looks best with FSR Quality (854x480 internal), while 6 GB at
     // 1080p uses FSR Balanced (1114x626 internal) to preserve crisp 1080p presentation.
-    if gtx_4gb {
+    if gtx_4gb || (gtx_6gb && h >= 1080) {
         upscaler = "fsr quality".to_owned();
-    } else if gtx_6gb && h >= 1080 {
-        upscaler = "fsr balanced".to_owned();
     }
     // The table's mode by the card's maker ([`card_upscaler`]): never FSR on an NVIDIA card.
     let upscaler_is_dlss = card_upscaler(&hw.gpu, "").starts_with("dlss");
@@ -1412,7 +1412,11 @@ pub fn recommendation(hw: &Hardware) -> Vec<(&'static str, String)> {
     // player's.
     let rate = "30";
     let small = v > 0.0 && v < 9.0;
-    let texture = if v > 0.0 && v < 7.0 {
+    let texture = if gtx_6gb {
+        // GTX 6 GB: 1 level down keeps road and car textures sharper while Series S keeps the
+        // smaller streaming pool; the general 6 GB rule below uses 2 levels down.
+        "1 level down"
+    } else if v > 0.0 && v < 7.0 {
         "2 levels down"
     } else if small {
         "1 level down"
@@ -2033,8 +2037,12 @@ mod tests {
         assert_eq!(up("NVIDIA GeForce RTX 4090", 24.0, 3840, 2160), "dlss balanced");
         assert_eq!(up("AMD Radeon RX 6600", 8.0, 1280, 720), "fsr balanced");
         assert_eq!(up("AMD Radeon RX 6600", 12.0, 1280, 720), "fsr ultra quality");
-        // Clancy for GTX: 6 GB GTX 1660 gets FSR Balanced at 1080p, 4 GB GTX 1650 SUPER gets 720p FSR Quality + FSR 2x.
-        assert_eq!(up("NVIDIA GeForce GTX 1660", 6.0, 1920, 1080), "fsr balanced");
+        // Clancy for GTX: 6 GB GTX 1660 gets FSR Quality at 1080p and textures 1 level down (Series S),
+        // 4 GB GTX 1650 SUPER gets 720p FSR Quality + FSR 2x.
+        assert_eq!(up("NVIDIA GeForce GTX 1660", 6.0, 1920, 1080), "fsr quality");
+        let gtx6 = recommendation(&hw("NVIDIA GeForce GTX 1660", 6.0, 1920, 1080, 60));
+        assert_eq!(pick(&gtx6, "texture_detail").as_deref(), Some("1 level down"));
+        assert_eq!(pick(&gtx6, "console").as_deref(), Some("series-s"));
         let gtx4 = recommendation(&hw("NVIDIA GeForce GTX 1650 SUPER", 3.84, 1920, 1080, 60));
         assert_eq!(pick(&gtx4, "resolution").as_deref(), Some("1280x720"));
         assert_eq!(pick(&gtx4, "upscaler").as_deref(), Some("fsr quality"));

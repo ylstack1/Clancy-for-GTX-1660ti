@@ -5,11 +5,13 @@ on:
     paths:
       - "native/crates/clancy-native-pc/**"
       - "native/crates/clancy-native-game/**"
+      - "apps/clancy-launcher/**"
       - ".github/workflows/gtx-lighting-check.yml"
   pull_request:
     paths:
       - "native/crates/clancy-native-pc/**"
       - "native/crates/clancy-native-game/**"
+      - "apps/clancy-launcher/**"
       - ".github/workflows/gtx-lighting-check.yml"
   workflow_dispatch:
 
@@ -29,3 +31,14 @@ jobs:
         run: cargo check -p clancy-native-pc --tests
       - name: Run the renewed-program tests
         run: cargo test -p clancy-native-pc --lib renewed::tests -- --nocapture
+
+  launcher-tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/clancy-launcher
+      - name: Run the launcher suggestion and GTX preset tests
+        run: cargo test --manifest-path apps/clancy-launcher/Cargo.toml -- system::tests
