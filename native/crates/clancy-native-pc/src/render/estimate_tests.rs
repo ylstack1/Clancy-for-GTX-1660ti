@@ -241,10 +241,10 @@ fn unpacked(v: u32) -> [f32; 3] {
     [0, 9, 18].map(|at| (v >> at & 511) as f32 * by)
 }
 
-const USUAL: Wanted = Wanted { share: 0.8, neutral: 0.0, reflections: 0.0, air: 1.0, mirror: 1.0 };
+const USUAL: Wanted = Wanted { share: 0.8, neutral: 0.0, reflections: 0.0, air: 1.0, mirror: 1.0, probes: true };
 
 fn choose(w: Wanted) {
-    let of = [(Light::Estimate, w.share), (Light::Neutral, w.neutral), (Light::Reflections, w.reflections), (Light::Air, w.air), (Light::Mirror, w.mirror)];
+    let of = [(Light::Estimate, w.share), (Light::Neutral, w.neutral), (Light::Reflections, w.reflections), (Light::Air, w.air), (Light::Mirror, w.mirror), (Light::Probes, if w.probes { 1.0 } else { 0.0 })];
     of.into_iter().for_each(|(l, v)| set(l, Some(v.into())));
 }
 

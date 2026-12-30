@@ -40,6 +40,23 @@ static RENEWED: [(u64, &[&[u8]]); 2] = [
     (0xf0c9_1b4d_2578_f5bf, &[include_bytes!("../../shaders/programs/f0c91b4d2578f5bf.tabled.dxil"), include_bytes!("../../shaders/programs/f0c91b4d2578f5bf.dxil")]),
 ];
 
+
+/// The temporal resolve of the indirect light.
+const RESOLVE: u64 = 0x34fb_51b8_a031_2e82;
+
+/// For cards that trace no rays out of the engine's programs (GTX 16xx, DXR 1.0 only): the same resolve as the pack's
+/// `34fb51b8a0312e82` with the shade of what stands in the way of the indirect light and the follow of the light of the frames before
+/// (Aura 2.0.0, `shaders/replace/light_creases.hlsli`; GPL-3.0-or-later). It does not zero the diffuse light the way [`GTX_FAST_GI`] does.
+static CREASES: Program = (
+    RESOLVE,
+    &[
+        include_bytes!("../../shaders/programs/34fb51b8a0312e82.creases.tabled.dxil"),
+        include_bytes!("../../shaders/programs/34fb51b8a0312e82.creases.dxil"),
+    ],
+);
+/// The renderer's card traces no rays out of the engine's ordinary programs.
+static NO_RAYS: AtomicBool = AtomicBool::new(false);
+
 /// For AMD cards under Wine alone. (Of the size of a wave it asks nothing: it goes by the group's own numbers, and has no operation on waves.)
 static ROUNDS_ON_RADV: (u64, &[&[u8]]) = (0x0aa7_9340_9479_4dbf, &[include_bytes!("../../shaders/programs/0aa7934094794dbf.dxil")]);
 
@@ -49,11 +66,14 @@ static TILED_SHADOWS: Program = (0x191e_caed_66ee_a3b1, &[include_bytes!("../../
 /// For NVIDIA's cards on Windows alone, and not where the driver makes it wrong ([`sun_holds`]).
 static SUN_ON_NVIDIA: Program = (0xab54_55fc_6abb_804f, &[include_bytes!("../../shaders/programs/ab5455fc6abb804f.dxil")]);
 
-/// For cards without DXR 1.1 ray tracing (e.g., GTX 16xx) when `estimate_raise` replaces diffuse GI:
-/// - `34fb51b8a0312e82`: temporal GI resolve (skips dead diffuse history/nearby/round gathers)
-/// - `2dc364df5d3278b8`: opaque probe GI sampler (skips dead diffuse L2 SH / heightfield / sky / top-4 reservoir)
-/// - `940c2635dc1312f4`: SSS/translucent probe GI sampler (skips dead diffuse L2 SH / back-lit / heightfield / sky)
-/// All three preserve 100% exact metadata, specular probe, translucent, depth, normal, and half-res outputs.
+/// Opt-in fast GI overrides for cards without DXR 1.1 ray tracing (e.g., GTX 16xx), enabled only by `CLANCY_GTX_FAST_GI=1`.
+/// They zero diffuse GI because they assume `estimate_raise` replaces it. In practice the estimate history also reads the
+/// diffuse GI, so these overrides cause black sky-lit ceilings and flat/over-bright transition zones. The pack's full GI
+/// programs run by default:
+/// - `34fb51b8a0312e82`: temporal GI resolve (skips diffuse history/nearby/round gathers)
+/// - `2dc364df5d3278b8`: opaque probe GI sampler (skips diffuse L2 SH / heightfield / sky / top-4 reservoir)
+/// - `940c2635dc1312f4`: SSS/translucent probe GI sampler (skips diffuse L2 SH / back-lit / heightfield / sky)
+/// All three preserve the metadata, specular probe, translucent, depth, normal, and half-res outputs.
 static GTX_FAST_GI: [Program; 3] = [
     (
         0x34fb_51b8_a031_2e82,
@@ -110,13 +130,14 @@ fn plain_lamps() -> bool {
     })
 }
 
-/// `CLANCY_GTX_FAST_GI=0`: the pack's own full GI temporal shader runs even on non-RT cards.
+/// `CLANCY_GTX_FAST_GI=1`: opt in to the three fast GI overrides that zero diffuse GI. Off by default because the pack's
+/// full GI programs are needed for correct sky/bounce light in covered and transitional areas.
 fn gtx_fast_gi() -> bool {
     static IS: OnceLock<bool> = OnceLock::new();
     *IS.get_or_init(|| {
-        let is = !is_off(std::env::var("CLANCY_GTX_FAST_GI").ok().as_deref());
-        if !is {
-            tracing::info!("PC renderer: no-RT fast GI shader disabled (CLANCY_GTX_FAST_GI=0)");
+        let is = is_on(std::env::var("CLANCY_GTX_FAST_GI").ok().as_deref());
+        if is {
+            tracing::warn!("PC renderer: CLANCY_GTX_FAST_GI=1: fast GI overrides zero diffuse GI; covered areas can have black ceilings and over-bright, flat lighting");
         }
         is
     })
@@ -126,13 +147,17 @@ fn is_off(value: Option<&str>) -> bool {
     value.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"))
 }
 
+fn is_on(value: Option<&str>) -> bool {
+    value.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes"))
+}
+
 /// The renderer's card is AMD's, and this is Wine.
 static RADV: AtomicBool = AtomicBool::new(false);
 /// It is an RTX 50 with one of the drivers [`TILED_SHADOWS`] is for.
 static SHORT_OF_MEMORY: AtomicBool = AtomicBool::new(false);
 /// The renderer's card and its driver are such that [`SUN_ON_NVIDIA`] runs.
 static SUN: AtomicBool = AtomicBool::new(false);
-/// The renderer's card has no DXR 1.1 ray tracing, so [`GTX_FAST_GI`] runs.
+/// The renderer's card has no DXR 1.1 ray tracing and `CLANCY_GTX_FAST_GI=1` asked for [`GTX_FAST_GI`].
 static NO_RAYS_GI: AtomicBool = AtomicBool::new(false);
 
 /// Says what the renderer draws with: the maker of its card, its name and driver (as Windows counts them), whether this is Wine, and whether it traces rays.
@@ -148,10 +173,13 @@ pub(super) fn drawn_with(vendor: u32, name: &str, driver: u64, wine: bool, trace
         tracing::info!("PC renderer: an AMD card under Wine: the animation graphs' program is our own");
     }
     SUN.store(sun_holds(vendor, name, driver, wine), Relaxed);
+    NO_RAYS.store(!traces, Relaxed);
     let fast_gi = !traces && gtx_fast_gi();
     NO_RAYS_GI.store(fast_gi, Relaxed);
     if fast_gi {
-        tracing::info!("PC renderer: no hardware DXR 1.1 rays: using Clancy for GTX fast GI shaders (34fb51b8a0312e82, 2dc364df5d3278b8, 940c2635dc1312f4; CLANCY_GTX_FAST_GI=0 disables)");
+        tracing::warn!("PC renderer: no hardware DXR 1.1 rays: CLANCY_GTX_FAST_GI=1 is using the fast GI shaders (34fb51b8a0312e82, 2dc364df5d3278b8, 940c2635dc1312f4); unset it to restore the pack's full GI")
+    } else if !traces {
+        tracing::info!("PC renderer: no hardware DXR 1.1 rays: the light estimate answers the engine's probe rays and the GI resolve runs the creases form (34fb51b8a0312e82)")
     }
 }
 
@@ -228,6 +256,7 @@ fn here() -> impl Iterator<Item = &'static Program> {
         .chain(SHORT_OF_MEMORY.load(Relaxed).then_some(&TILED_SHADOWS))
         .chain(SUN.load(Relaxed).then_some(&SUN_ON_NVIDIA))
         .chain(NO_RAYS_GI.load(Relaxed).then_some(GTX_FAST_GI.as_slice()).into_iter().flatten())
+        .chain((NO_RAYS.load(Relaxed) && !NO_RAYS_GI.load(Relaxed)).then_some(&CREASES))
 }
 
 /// Those that run in the place of the pack's.
@@ -361,6 +390,16 @@ mod tests {
     }
 
     #[test]
+    fn gtx_fast_gi_is_opt_in() {
+        for value in [None, Some(""), Some("0"), Some("off"), Some("false"), Some("no"), Some("2")] {
+            assert!(!is_on(value), "{value:?}");
+        }
+        for value in [Some("1"), Some("on"), Some("ON"), Some(" true "), Some("yes")] {
+            assert!(is_on(value), "{value:?}");
+        }
+    }
+
+    #[test]
     fn gtx_fast_gi_shaders_are_valid_dxbc_and_declare_bindings() {
         for &(hash, forms) in &GTX_FAST_GI {
             assert_eq!(forms.len(), 2, "{hash:016x} must have tabled and untabled forms");
@@ -377,6 +416,27 @@ mod tests {
                 );
             }
             assert!(on(GTX_FAST_GI.iter(), hash, Stage::Pixel, forms[0]).is_none());
+        }
+    }
+
+    /// The creases resolve replaces the pack's `34fb51b8a0312e82` on cards without rays. It must bind
+    /// exactly as the pack's form does: the fast GI form of the same program was built to do so.
+    #[test]
+    fn gtx_creases_resolve_binds_as_the_pack_and_the_fast_gi_forms_do() {
+        let (hash, forms) = CREASES;
+        assert_eq!(hash, RESOLVE);
+        assert_eq!(forms.len(), 2, "creases must have tabled and untabled forms");
+        for (n, form) in forms.iter().enumerate() {
+            assert!(
+                form.starts_with(b"DXBC") && u32::from_le_bytes(form[24..28].try_into().unwrap()) as usize == form.len(),
+                "creases form {n}"
+            );
+            assert_eq!(declared(form), declared(GTX_FAST_GI[0].1[n]), "creases form {n} must bind as the pack's resolve");
+            assert_eq!(
+                on(std::iter::once(&CREASES), hash, Stage::Compute, form).unwrap().as_ptr(),
+                form.as_ptr(),
+                "creases form {n}"
+            );
         }
     }
 

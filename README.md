@@ -2,7 +2,7 @@
 
 **[Português (PT-BR)](#português-pt-br) | [English](#english)**
 
-Fork focado em desempenho do [Clancy (`ka1qux/clancy-larp`)](https://github.com/ka1qux/clancy-larp) (versão **`v3.1.8`**, base upstream `v3.1.7`) com suporte em 1 clique, **VRS Tier 2 Adaptativo por Conteúdo (`RSSetShadingRateImage`)**, **Async Compute Turing sem deadlock**, **resgate inteligente de VRAM pós-load em 3 camadas**, **3 shaders GI rápidos sem Ray Tracing**, **`MEM_WRITE_WATCH`** e **8 proteções extras contra crash do motor** para placas **NVIDIA GeForce GTX série 16 (4 GB e 6 GB)** — mantendo placas de 8 GB+ no comportamento original do projeto.
+Fork focado em desempenho do [Clancy (`ka1qux/clancy-larp`)](https://github.com/ka1qux/clancy-larp) (versão **`v3.1.8`**, base upstream `v3.1.7`) com suporte em 1 clique, **VRS Tier 2 Adaptativo por Conteúdo (`RSSetShadingRateImage`)**, **Async Compute Turing sem deadlock**, **resgate inteligente de VRAM pós-load em 3 camadas**, **3 shaders GI rápidos sem Ray Tracing (opcionais)**, **`MEM_WRITE_WATCH`** e **8 proteções extras contra crash do motor** para placas **NVIDIA GeForce GTX série 16 (4 GB e 6 GB)** — mantendo placas de 8 GB+ no comportamento original do projeto.
 
 > **Aviso legal / Disclaimer:** Nenhum arquivo, código ou asset do jogo está incluído neste repositório nem nos releases. Você precisa fornecer a sua própria cópia do jogo de Xbox Series (a pasta que contém `game_scarlett_master.exe`). / *No game files, code, or assets are included in this repository or its releases. You must supply your own copy of the Xbox Series title.*
 
@@ -33,7 +33,7 @@ O **Clancy for GTX** desbloqueia as GTX Turing direto no launcher, oferece 4 pre
    - **Turing VRS Tier 2 Adaptativo por Conteúdo (`render/vrs.rs` + `shaders/vrs_classify.hlsl`):** celular, textos 3D, placas, rostos e bordas em `1x1` nativo cristalino; céu/asfalto/paredes lisas em `2x1`/`1x2`/`2x2` (~0,04 ms).
    - **Clancy upstream `v3.1.5` + `v3.1.6` + `v3.1.7` integrado:** snapshots de textura de 4 MiB (`128f7a70`), `MEM_WRITE_WATCH` (`2ab16e27`), detecção de RTs de UI 4K stale (`a76a27fa`), tatuagens/decorações (`45a05dbc`), hotkeys remapeáveis com TrueKeys (`2c8ac9af` + `ed4944e7`) e fix RX 7000 `by_depth` (`656046a1`).
    - **Async Compute Turing nos presets GTX** (`CLANCY_SUBRENDER_WORKERS=5` + `async_compute_enabled = on`).
-   - **3 Shaders GI rápidos sem Ray Tracing (`render/renewed.rs`, zero rebuild de `render.pack`):** `34fb51b8a0312e82.nort`, `2dc364df5d3278b8.nort` (-58,5%) e `940c2635dc1312f4.nort` (-62,2%), mais fast-FP em volumétricos para NVIDIA.
+   - **3 Shaders GI rápidos sem Ray Tracing, opcionais via `CLANCY_GTX_FAST_GI=1` (`render/renewed.rs`, zero rebuild de `render.pack`):** `34fb51b8a0312e82.nort`, `2dc364df5d3278b8.nort` (-58,5%) e `940c2635dc1312f4.nort` (-62,2%), mais fast-FP em volumétricos para NVIDIA.
    - **Portes do Tequila (`PR #339`, `PR #359`, `ef01cace`):** 8 proteções extras contra crash do motor, vetores de movimento sanitizados para FSR/XeSS/DLSS FG e cabos limpos sob upscalers.
    - **4 presets de 1 clique no Launcher:** **GTX 4 GB (720p)**, **GTX 4 GB (936p)** (`1664x936` FSR Qualidade), **GTX 4 GB (1080p)** e **GTX 6 GB (1080p)**.
 
@@ -67,7 +67,7 @@ O **Clancy for GTX** desbloqueia as GTX Turing direto no launcher, oferece 4 pre
 ### Variáveis avançadas (Clancy for GTX `v3.1.8`)
 - `CLANCY_GTX_VRS=off|adaptive|performance|2x1|2x2` — controla o Hardware VRS Tier 2/1 (também disponível na interface do launcher).
 - `CLANCY_SUBRENDER_WORKERS=5` — mantém 5 threads de gravação para ativar Async Compute (configurado automaticamente pelo toggle do launcher).
-- `CLANCY_GTX_FAST_GI=0` — restaura os 3 shaders GI completos do pack (`34fb51b8`, `2dc364df`, `940c2635`).
+- `CLANCY_GTX_FAST_GI=1` — **opcional, desligado por padrão.** Ativa os 3 shaders GI rápidos (`34fb51b8`, `2dc364df`, `940c2635`), que zeram o GI difuso e causam tetos pretos e luz estourada/plana em áreas cobertas. Sem essa variável, os shaders GI completos do pack rodam.
 - `CLANCY_GTX_SKIP_DEAD_RT=0` — mantém os 4 passes de sombra RT distantes mesmo sem DXR.
 - `CLANCY_WRITE_WATCH=0` — desativa `MEM_WRITE_WATCH` nos dados persistentes de quadro.
 - `CLANCY_NATIVE_GAME_GUARDS=0` — desativa as 8 proteções extras contra crash do motor.

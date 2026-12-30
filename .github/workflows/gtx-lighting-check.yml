@@ -1,0 +1,31 @@
+name: GTX lighting check
+
+on:
+  push:
+    paths:
+      - "native/crates/clancy-native-pc/**"
+      - "native/crates/clancy-native-game/**"
+      - ".github/workflows/gtx-lighting-check.yml"
+  pull_request:
+    paths:
+      - "native/crates/clancy-native-pc/**"
+      - "native/crates/clancy-native-game/**"
+      - ".github/workflows/gtx-lighting-check.yml"
+  workflow_dispatch:
+
+jobs:
+  check-and-test:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+      - name: Type check the PC renderer and its tests
+        run: cargo check -p clancy-native-pc --tests
+      - name: Run the renewed-program tests
+        run: cargo test -p clancy-native-pc --lib renewed::tests -- --nocapture

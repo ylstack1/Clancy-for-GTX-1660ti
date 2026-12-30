@@ -393,6 +393,8 @@ pub enum Light {
     Reflections,
     Air,
     Mirror,
+    /// Without rays: whether the engine's probe rays get the light seen where they go, so its own surface light works. 0 off, 1 on.
+    Probes,
 }
 
 impl Light {
@@ -405,7 +407,7 @@ impl Light {
             Light::Passes => "run",
             Light::ShadowLift | Light::Neutral | Light::Reflections => "off",
             Light::Estimate => "0.8",
-            Light::Air | Light::Mirror => "1",
+            Light::Air | Light::Mirror | Light::Probes => "1",
         }
     }
 }
