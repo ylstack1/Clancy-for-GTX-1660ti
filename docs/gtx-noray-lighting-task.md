@@ -1,5 +1,15 @@
 # Task: Fix GTX 16xx (no rays) lighting in covered and transition areas
 
+## Status
+
+Implemented on branch `freebuff/47516f33f9544b2f3ff82a54` (commit `b9f2a70`):
+- Aura 2.0.0 estimate ported to `estimate.rs` / `estimate.hlsl` (new DXIL: `remember`, `surround`, `view`, `answer`).
+- `Role::Probes` (`b48d48f8304e5bd3`) and `Role::ResolvesFurther` added; `raise` is skipped when probes were answered.
+- No-ray resolve: `34fb51b8a0312e82.creases` selected on `!traces` cards unless `CLANCY_GTX_FAST_GI=1`.
+- `Light::Probes` added; default is 1 (on).
+- CI check: `.github/workflows/gtx-lighting-check.yml` (Windows runner: `cargo check --tests` and `renewed::tests`). Run 52829797241 passed: type check and tests succeeded.
+- Not yet verified in game on a GTX 1660 Ti.
+
 ## Problem
 
 On a GTX 1660 Ti 6 GB the game runs with ray tracing off (the card has DXR 1.0 only).
